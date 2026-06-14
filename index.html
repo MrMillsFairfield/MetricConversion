@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Crypto Runner: Metric Distance Dash</title>
+    <style>
+        :root {
+            --bg-color: #0f172a;
+            --card-color: #1e293b;
+            --crypto-green: #10b981;
+            --crypto-red: #ef4444;
+            --bitcoin-gold: #f59e0b;
+            --text-main: #f8fafc;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 480px;
+            height: 80vh;
+            max-height: 700px;
+            background: linear-gradient(180deg, #1e1e38 0%, #09090e 100%);
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.5);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 4px solid #334155;
+        }
+
+        /* UI Top Bar */
+        #top-bar {
+            padding: 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.3);
+            border-bottom: 2px solid #334155;
+            z-index: 10;
+        }
+
+        .score-box {
+            font-size: 1.1rem;
+            font-weight: bold;
+            color: var(--bitcoin-gold);
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        #level-indicator {
+            background: #334155;
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        /* Track View */
+        #track-view {
+            flex: 1;
+            position: relative;
+            perspective: 300px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-start;
+            align-items: center;
+            padding-bottom: 40px;
+        }
+
+        /* Gates Layout */
+        #gates-container {
+            position: absolute;
+            top: 60px; 
+            width: 95%;
+            display: flex;
+            justify-content: space-between;
+            transform: rotateX(15deg);
+        }
+
+        .gate {
+            flex: 1;
+            margin: 0 4px;
+            padding: 20px 2px;
+            border-radius: 12px;
+            text-align: center;
+            box-shadow: 0 10px 0px rgba(0,0,0,0.2);
+            border: 3px solid rgba(255,255,255,0.2);
+            transition: background 0.3s, transform 0.2s;
+        }
+
+        /* Monospace alignment trick for unit equations */
+        .decimal-display {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1.25rem;
+            font-weight: 900;
+            letter-spacing: 0px;
+            display: block;
+            margin-bottom: 5px;
+            white-space: pre; 
+        }
+
+        .gate-label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 1px;
+            opacity: 0.7;
+        }
+
+        /* Player Character */
+        #player {
+            width: 70px;
+            height: 70px;
+            background: radial-gradient(circle, #fbbf24 0%, #d97706 100%);
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.2rem;
+            box-shadow: 0 0 20px rgba(245, 158, 11, 0.6), inset 0 -4px 0 rgba(0,0,0,0.3);
+            font-weight: bold;
+            color: #fff;
+            position: absolute;
+            z-index: 5;
+        }
+
+        /* Feedback Layer */
+        #feedback {
+            position: absolute;
+            top: 45%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-align: center;
+            z-index: 20;
+            background: rgba(15, 23, 42, 0.98);
+            border: 3px solid #475569;
+            padding: 20px;
+            border-radius: 16px;
+            width: 92%;
+            box-sizing: border-box;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.7);
+            display: none; 
+        }
+
+        /* Visual Breakdown Grid */
+        .feedback-grid {
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 1.4rem;
+            line-height: 1.4;
+            background: #090d16;
+            padding: 12px;
+            border-radius: 8px;
+            margin: 12px auto;
+            display: inline-block;
+            text-align: left;
+            border: 1px solid #334155;
+        }
+
+        .highlight-col {
+            background-color: #ef4444;
+            color: #fff;
+            font-weight: 900;
+            border-radius: 3px;
+            padding: 0 4px;
+            box-shadow: 0 0 8px #ef4444;
+        }
+
+        .correct-row {
+            color: var(--crypto-green);
+        }
+
+        .incorrect-row {
+            color: var(--crypto-red);
+        }
+
+        /* Screen States */
+        .screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-color);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            padding: 30px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .hidden { display: none !important; }
+
+        button {
+            background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+            color: white;
+            border: none;
+            padding: 15px 35px;
+            font-size: 1.2rem;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 15px rgba(217, 119, 6, 0.4);
+            margin-top: 20px;
+            z-index: 110;
+        }
+
+        button:hover { transform: scale(1.05); }
+
+        .btn-feedback {
+            margin-top: 15px;
+            padding: 10px 25px;
+            font-size: 1rem;
+            background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
+            box-shadow: 0 4px 10px rgba(29, 78, 216, 0.3);
+            pointer-events: auto; 
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="top-bar">
+            <div class="score-box">Total Distance: <span id="distance-odometer">5.00</span>m</div>
+            <div id="level-indicator">Gate 1</div>
+        </div>
+
+        <div id="track-view">
+            <div id="gates-container">
+                <div id="left-gate" class="gate">
+                    <span id="left-val" class="decimal-display">7cm = 0.07m</span>
+                    <span class="gate-label">Lean Left ←</span>
+                </div>
+                <div id="right-gate" class="gate">
+                    <span id="right-val" class="decimal-display">7cm = 0.7m</span>
+                    <span class="gate-label">Lean Right →</span>
+                </div>
+            </div>
+
+            <div id="feedback"></div>
+
+            <div id="player">🏃</div>
+        </div>
+
+        <div id="start-screen" class="screen">
+            <h1 style="color: var(--bitcoin-gold); margin-bottom: 5px; font-size: 2.1rem;">METRIC CONVERSION DASH</h1>
+            <p style="opacity: 0.8; margin-bottom: 15px;">Add correct measurements to your distance pool. Avoid negatives!</p>
+            <p style="font-size: 0.95rem; color: #fbbf24; background: rgba(0,0,0,0.4); padding: 10px 15px; border-radius: 8px; margin-bottom: 20px; line-height: 1.4;">
+                🎮 <b>Controls:</b><br>
+                HOLD <b>← / → Arrows</b> to steer into a gate.<br>
+                HOLD <b>↑ Arrow Key</b> to speed up your climb!<br>
+                Press <b>Spacebar</b> to clear error corrections.
+            </p>
+            <button onclick="startGame()">START RUN</button>
+        </div>
+
+        <div id="game-over-screen" class="screen hidden">
+            <h2 style="color: var(--crypto-red)">Odometer Grounded!</h2>
+            <p style="font-size: 1.1rem;">Your distance dropped below 0m. Highest Gate reached:</p>
+            <h1 style="color: var(--bitcoin-gold); font-size: 3rem; margin: 10px 0;">Gate <span id="final-level">1</span></h1>
+            <button onclick="startGame()">TRY AGAIN</button>
+        </div>
+    </div>
+
+<script>
+    let totalDistance = 5.00; // Starting baseline buffer in meters
+    let currentLevel = 1;
+    let currentCorrectAnswer = ''; 
+    let isTransitioning = false; 
+    
+    let activeCorrectStr = "";
+    let activeIncorrectStr = "";
+    let activeTip = "";
+    let valueInMeters = 0; // Tracks the physical payload of the prompt in meters
+
+    // Physics Engine
+    let playerX = 0;             
+    let playerY = 460;           
+    const startYPosition = 460;  
+    const targetYLine = 120;     
+    
+    let baseForwardSpeed = 0.35; 
+    const steeringSpeed = 2.0;   
+    const snapBackSpeed = 1.2;   
+    const maxDistanceX = 120;    
+    let keysPressed = {};
+
+    function startGame() {
+        totalDistance = 5.00; 
+        currentLevel = 1;
+        isTransitioning = false;
+        playerX = 0;
+        playerY = startYPosition;
+        keysPressed = {};
+        document.getElementById('start-screen').classList.add('hidden');
+        document.getElementById('game-over-screen').classList.add('hidden');
+        document.getElementById('feedback').style.display = 'none';
+        loadLevel();
+    }
+
+    function generateConversionChallenge() {
+        const conversionTypes = [
+            'cm_to_m', 'm_to_cm', 'cm_to_mm', 'mm_to_cm', 'mm_to_m', 'm_to_mm'
+        ];
+        let type = conversionTypes[Math.floor(Math.random() * conversionTypes.length)];
+        
+        let correctStr, incorrectStr, tip, metersValue;
+
+        switch(type) {
+            case 'cm_to_m': { 
+                let cmValues = [7, 4, 12, 65, 80];
+                let cm = cmValues[Math.floor(Math.random() * cmValues.length)];
+                let mCorrect = cm / 100;
+                let mIncorrect = cm / 10; 
+                correctStr = `${cm}cm = ${mCorrect}m`;
+                incorrectStr = `${cm}cm = ${mIncorrect}m`;
+                tip = `Remember: 100 cm = 1 m. To change cm to m, you must divide by 100!`;
+                metersValue = mCorrect;
+                break;
+            }
+            case 'm_to_cm': { 
+                let pairs = [{m: 1.1, c: 110, inc: 101}, {m: 1.5, c: 150, inc: 105}, {m: 2.3, c: 230, inc: 203}, {m: 0.4, c: 40, inc: 4}];
+                let pick = pairs[Math.floor(Math.random() * pairs.length)];
+                correctStr = `${pick.m}m = ${pick.c}cm`;
+                incorrectStr = `${pick.m}m = ${pick.inc}cm`; 
+                tip = `Remember: 1 m = 100 cm. Multiply by 100. ${pick.m} × 100 is ${pick.c}!`;
+                metersValue = pick.m;
+                break;
+            }
+            case 'cm_to_mm': { 
+                let cm = Math.floor(Math.random() * 12) + 2;
+                correctStr = `${cm}cm = ${cm * 10}mm`;
+                incorrectStr = `${cm}cm = ${cm * 100}mm`; 
+                tip = `Remember: 1 cm = 10 mm. Multiply by 10, not 100!`;
+                metersValue = cm / 100;
+                break;
+            }
+            case 'mm_to_cm': { 
+                let mm = (Math.floor(Math.random() * 8) + 1) * 5; 
+                correctStr = `${mm}mm = ${(mm / 10).toFixed(1)}cm`;
+                incorrectStr = `${mm}mm = ${(mm / 100).toFixed(2)}cm`;
+                tip = `Remember: 10 mm = 1 cm. Divide by 10 to step up to cm!`;
+                metersValue = mm / 1000;
+                break;
+            }
+            case 'mm_to_m': { 
+                let mmValues = [5, 25, 350, 80, 9];
+                let mm = mmValues[Math.floor(Math.random() * mmValues.length)];
+                let mCorrect = mm / 1000;
+                correctStr = `${mm}mm = ${mCorrect}m`;
+                incorrectStr = `${mm}mm = ${(mm / 100)}m`; 
+                tip = `Remember: There are 1000 mm in 1 m. You must divide by 1000!`;
+                metersValue = mCorrect;
+                break;
+            }
+            case 'm_to_mm': { 
+                let mPairs = [{m: 0.7, mm: 700, inc: 70}, {m: 1.2, mm: 1200, inc: 120}, {m: 0.05, mm: 50, inc: 5}];
+                let pick = mPairs[Math.floor(Math.random() * mPairs.length)];
+                correctStr = `${pick.m}m = ${pick.mm}mm`;
+                incorrectStr = `${pick.m}m = ${pick.inc}mm`;
+                tip = `Remember: 1 m = 1000 mm. Multiply by 1000!`;
+                metersValue = pick.m;
+                break;
+            }
+        }
+        return { correctStr, incorrectStr, tip, metersValue };
+    }
+
+    function generateComparisonHTML(correct, incorrect) {
+        let maxLength = Math.max(correct.length, incorrect.length);
+        let paddedCorrect = correct.padEnd(maxLength, ' ');
+        let paddedIncorrect = incorrect.padEnd(maxLength, ' ');
+
+        let highlightedIncorrect = "";
+        for (let i = 0; i < maxLength; i++) {
+            if (paddedCorrect[i] !== paddedIncorrect[i]) {
+                highlightedIncorrect += `<span class="highlight-col">${paddedIncorrect[i]}</span>`;
+            } else {
+                highlightedIncorrect += paddedIncorrect[i];
+            }
+        }
+
+        return `
+            <div class="feedback-grid">
+                <span class="correct-row">🟩 Correct:  ${paddedCorrect}</span><br>
+                <span class="incorrect-row">🟥 Your Pick: ${highlightedIncorrect}</span>
+            </div>
+        `;
+    }
+
+    function loadLevel() {
+        isTransitioning = false;
+        playerX = 0;
+        playerY = startYPosition;
+        
+        baseForwardSpeed = 0.35 + (Math.min(currentLevel, 20) * 0.025);
+
+        let data = generateConversionChallenge();
+        activeCorrectStr = data.correctStr;
+        activeIncorrectStr = data.incorrectStr;
+        activeTip = data.tip;
+        valueInMeters = data.metersValue;
+        
+        let swap = Math.random() > 0.5;
+        let displayLeft = swap ? data.incorrectStr : data.correctStr;
+        let displayRight = swap ? data.correctStr : data.incorrectStr;
+
+        currentCorrectAnswer = swap ? 'right' : 'left';
+
+        document.getElementById('left-val').innerText = displayLeft;
+        document.getElementById('right-val').innerText = displayRight;
+
+        document.getElementById('left-gate').style.background = "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)";
+        document.getElementById('right-gate').style.background = "linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)";
+        
+        updateUI();
+    }
+
+    function updatePhysics() {
+        const isPlaying = document.getElementById('start-screen').classList.contains('hidden') && 
+                          document.getElementById('game-over-screen').classList.contains('hidden');
+
+        if (isPlaying && !isTransitioning) {
+            let dynamicSpeed = baseForwardSpeed;
+            if (keysPressed['ArrowUp']) {
+                dynamicSpeed *= 5.6; 
+            }
+            playerY -= dynamicSpeed;
+
+            if (keysPressed['ArrowLeft']) {
+                playerX -= steeringSpeed;
+            } else if (keysPressed['ArrowRight']) {
+                playerX += steeringSpeed;
+            } else {
+                if (playerX > 0) playerX = Math.max(0, playerX - snapBackSpeed);
+                if (playerX < 0) playerX = Math.min(0, playerX + snapBackSpeed);
+            }
+
+            if (playerX <= -maxDistanceX) playerX = -maxDistanceX;
+            if (playerX >= maxDistanceX) playerX = maxDistanceX;
+
+            if (playerY <= targetYLine) {
+                if (playerX < 0) {
+                    chooseGate('left');
+                } else if (playerX > 0) {
+                    chooseGate('right');
+                } else {
+                    chooseGate(Math.random() > 0.5 ? 'left' : 'right');
+                }
+            }
+        }
+
+        const pEl = document.getElementById('player');
+        pEl.style.left = `calc(50% - 35px + ${playerX}px)`;
+        pEl.style.top = `${playerY}px`;
+
+        requestAnimationFrame(updatePhysics);
+    }
+
+    function chooseGate(choice) {
+        isTransitioning = true;
+        keysPressed = {}; 
+
+        let feedbackEl = document.getElementById('feedback');
+
+        if (choice === currentCorrectAnswer) {
+            // Add actual converted payload value directly to total distance
+            totalDistance += valueInMeters; 
+            document.getElementById(choice + '-gate').style.background = "linear-gradient(135deg, #10b981 0%, #047857 100%)";
+            currentLevel++; 
+            
+            setTimeout(() => {
+                if (totalDistance >= 0) {
+                    loadLevel();
+                } else {
+                    endGame();
+                }
+            }, 300);
+        } else {
+            // Subtract payload value as penalty
+            totalDistance -= valueInMeters; 
+            
+            feedbackEl.innerHTML = `
+                <span style="color: var(--crypto-red); font-size: 1.3rem;">❌ Conversion Error! (-${valueInMeters.toFixed(3)}m)</span><br>
+                ${generateComparisonHTML(activeCorrectStr, activeIncorrectStr)}
+                <div style="font-size:0.85rem; color:#cbd5e1; font-weight:normal; margin-top:8px; line-height:1.4; max-width:320px; margin-left:auto; margin-right:auto;">${activeTip}</div>
+                <button class="btn-feedback" onclick="dismissFeedback()">CONTINUE RUN (Space)</button>
+            `;
+            document.getElementById(choice + '-gate').style.background = "linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)";
+            currentLevel++;
+            
+            feedbackEl.style.display = 'block';
+        }
+    }
+
+    function dismissFeedback() {
+        if (!isTransitioning) return;
+        
+        document.getElementById('feedback').style.display = 'none';
+        
+        if (totalDistance >= 0) {
+            loadLevel();
+        } else {
+            endGame();
+        }
+    }
+
+    function updateUI() {
+        document.getElementById('distance-odometer').innerText = totalDistance.toFixed(2);
+        document.getElementById('level-indicator').innerText = `Gate ${currentLevel}`;
+    }
+
+    function endGame() {
+        document.getElementById('game-over-screen').classList.remove('hidden');
+        document.getElementById('final-level').innerText = currentLevel;
+    }
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === ' ' || e.code === 'Space') {
+            let feedbackEl = document.getElementById('feedback');
+            if (feedbackEl.style.display === 'block') {
+                e.preventDefault(); 
+                dismissFeedback();
+                return;
+            }
+        }
+
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+            keysPressed[e.key] = true;
+        }
+    });
+
+    window.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+            keysPressed[e.key] = false;
+        }
+    });
+
+    requestAnimationFrame(updatePhysics);
+</script>
+</body>
+</html>
